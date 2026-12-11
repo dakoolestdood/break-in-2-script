@@ -1,311 +1,458 @@
--- BREAK IN 2 ITEM GUI
--- Auto Heal removed.
--- Faster Heal All.
+-- BREAK IN 2 | MOBILE CONTROL GUI
+-- Main: local movement controls
+-- Visuals: NPC and world-item highlights
+-- Item Spawner: non-weapon items from the original script
 
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 local CoreGui = game:GetService("CoreGui")
+local Workspace = game:GetService("Workspace")
 
 local player = Players.LocalPlayer
 local events = RS:WaitForChild("Events")
-
-local vending = events:WaitForChild("Vending")
 local giveTool = events:WaitForChild("GiveTool")
 local backpackEvent = events:WaitForChild("BackpackEvent")
 local healTheNoobs = events:WaitForChild("HealTheNoobs")
 
--- REMOVE OLD GUI
+local ITEMS = {
+    "Apple", "BloxyCola", "Chips", "Cookie", "ExpiredBloxyCola",
+    "GoldPizza", "GoldenApple", "MedKit", "Pizza", "RainbowPizza",
+    "RainbowPizzaBox"
+}
+local ARMOR = { "Armor2" }
+
+table.sort(ITEMS)
+table.sort(ARMOR)
+
 local oldGui = CoreGui:FindFirstChild("BreakIn2ItemGiver")
-if oldGui then
-    oldGui:Destroy()
-end
+if oldGui then oldGui:Destroy() end
 
 pcall(function()
     StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
 end)
 
-local isHealAllRunning = false
-
--- ITEM LISTS
-local weapons = {
-    "Wrench",
-    "Broom",
-    "Hammer",
-    "Bat",
-    "Pitchfork",
-    "LinkedSword"
-}
-
-local armor = {
-    "Armor2"
-}
-
-local items = {
-    "MedKit",
-    "Cookie",
-    "Pizza",
-    "RainbowPizzaBox",
-    "GoldPizza",
-    "RainbowPizza",
-    "GoldenApple",
-    "Apple",
-    "BloxyCola",
-    "ExpiredBloxyCola",
-    "Chips"
-}
-
--- INVENTORY
-local function findTool(name)
-    local backpack = player:FindFirstChild("Backpack")
-    local character = player.Character
-
-    if backpack and backpack:FindFirstChild(name) then
-        return backpack:FindFirstChild(name)
-    end
-
-    if character and character:FindFirstChild(name) then
-        return character:FindFirstChild(name)
-    end
-
-    return nil
-end
-
-local function countTools(name)
-    local count = 0
-    local backpack = player:FindFirstChild("Backpack")
-    local character = player.Character
-
-    if backpack then
-        for _, tool in ipairs(backpack:GetChildren()) do
-            if tool:IsA("Tool") and tool.Name == name then
-                count += 1
-            end
-        end
-    end
-
-    if character then
-        for _, tool in ipairs(character:GetChildren()) do
-            if tool:IsA("Tool") and tool.Name == name then
-                count += 1
-            end
-        end
-    end
-
-    return count
-end
-
--- GIVE FUNCTIONS
-local function giveWeapon(name)
-    vending:FireServer(3, name, "Weapons", player.Name, nil, 10)
-end
-
-local function giveArmor(name)
-    vending:FireServer(3, name, "Armor", player.Name, nil, 3)
-end
-
-local function giveItem(name)
-    giveTool:FireServer(name)
-end
-
--- FAST HEAL ALL
-local function healAll()
-    if isHealAllRunning then return end
-    isHealAllRunning = true
-
-    task.spawn(function()
-        local success, err = pcall(function()
-            local before = countTools("GoldenApple")
-
-            giveTool:FireServer("GoldenApple")
-
-            -- Wait only until the apple appears.
-            local start = os.clock()
-            repeat
-                task.wait(0.05)
-            until countTools("GoldenApple") > before
-                or os.clock() - start >= 6
-
-            local apple = findTool("GoldenApple")
-
-            if apple then
-                -- Equip and immediately request healing.
-                backpackEvent:FireServer("Equip", apple)
-                healTheNoobs:FireServer()
-            else
-                warn("GoldenApple was not received.")
-            end
-        end)
-
-        if not success then
-            warn("Heal All error:", err)
-        end
-
-        isHealAllRunning = false
-    end)
-end
-
--- GUI
 local gui = Instance.new("ScreenGui")
 gui.Name = "BreakIn2ItemGiver"
 gui.ResetOnSpawn = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = CoreGui
 
+local C = {
+    bg = Color3.fromRGB(17, 19, 28),
+    panel = Color3.fromRGB(25, 28, 40),
+    panel2 = Color3.fromRGB(33, 37, 52),
+    line = Color3.fromRGB(51, 57, 76),
+    text = Color3.fromRGB(239, 242, 250),
+    muted = Color3.fromRGB(151, 160, 181),
+    accent = Color3.fromRGB(132, 104, 255),
+    green = Color3.fromRGB(45, 190, 112),
+    red = Color3.fromRGB(224, 83, 94)
+}
+
+local function round(obj, radius)
+    local u = Instance.new("UICorner")
+    u.CornerRadius = UDim.new(0, radius or 9)
+    u.Parent = obj
+end
+
+local function stroke(obj, color, transparency)
+    local s = Instance.new("UIStroke")
+    s.Color = color or C.line
+    s.Transparency = transparency or 0
+    s.Thickness = 1
+    s.Parent = obj
+end
+
+local function label(parent, text, size, position, fontSize, color)
+    local l = Instance.new("TextLabel")
+    l.BackgroundTransparency = 1
+    l.Size = size
+    l.Position = position
+    l.Font = Enum.Font.Gotham
+    l.Text = text
+    l.TextSize = fontSize or 13
+    l.TextColor3 = color or C.text
+    l.TextXAlignment = Enum.TextXAlignment.Left
+    l.Parent = parent
+    return l
+end
+
+local function button(parent, text, size, position, color)
+    local b = Instance.new("TextButton")
+    b.Size = size
+    b.Position = position
+    b.BackgroundColor3 = color or C.panel2
+    b.BorderSizePixel = 0
+    b.Text = text
+    b.TextColor3 = C.text
+    b.TextSize = 13
+    b.Font = Enum.Font.GothamSemibold
+    b.AutoButtonColor = true
+    b.Parent = parent
+    round(b, 8)
+    return b
+end
+
+local function textBox(parent, placeholder, size, position, defaultText)
+    local t = Instance.new("TextBox")
+    t.Size = size
+    t.Position = position
+    t.BackgroundColor3 = C.panel2
+    t.BorderSizePixel = 0
+    t.PlaceholderText = placeholder
+    t.PlaceholderColor3 = C.muted
+    t.Text = defaultText or ""
+    t.TextColor3 = C.text
+    t.TextSize = 14
+    t.Font = Enum.Font.Gotham
+    t.ClearTextOnFocus = false
+    t.Parent = parent
+    round(t, 8)
+    stroke(t, C.line, 0.35)
+    return t
+end
+
+-- Main window
 local main = Instance.new("Frame")
-main.Size = UDim2.new(0, 330, 0, 430)
-main.Position = UDim2.new(0.5, -165, 0.5, -215)
-main.BackgroundColor3 = Color3.fromRGB(28, 28, 35)
+main.Name = "Window"
+main.Size = UDim2.new(0, 590, 0, 390)
+main.Position = UDim2.new(0.5, -295, 0.5, -195)
+main.BackgroundColor3 = C.bg
 main.BorderSizePixel = 0
 main.Active = true
-main.Draggable = true
 main.Parent = gui
+round(main, 13)
+stroke(main, C.line, 0.15)
 
-local corner = Instance.new("UICorner")
-corner.CornerRadius = UDim.new(0, 10)
-corner.Parent = main
+-- Responsive scale for narrow phone screens
+local scale = Instance.new("UIScale")
+scale.Parent = main
+local function updateScale()
+    local camera = Workspace.CurrentCamera
+    if not camera then return end
+    local viewport = camera.ViewportSize
+    scale.Scale = math.min(1, (viewport.X - 24) / 590, (viewport.Y - 80) / 390)
+end
+updateScale()
+if Workspace.CurrentCamera then
+    Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
+end
 
-local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, 0, 0, 38)
-title.BackgroundColor3 = Color3.fromRGB(45, 45, 58)
-title.Text = "BREAK IN 2 ITEM GUI"
-title.TextColor3 = Color3.new(1, 1, 1)
-title.TextSize = 17
-title.Font = Enum.Font.GothamBold
-title.Parent = main
+-- Drag from header
+local header = Instance.new("Frame")
+header.Size = UDim2.new(1, 0, 0, 44)
+header.BackgroundColor3 = C.panel
+header.BorderSizePixel = 0
+header.Parent = main
+round(header, 13)
+local headerCover = Instance.new("Frame")
+headerCover.Size = UDim2.new(1, 0, 0, 13)
+headerCover.Position = UDim2.new(0, 0, 1, -13)
+headerCover.BackgroundColor3 = C.panel
+headerCover.BorderSizePixel = 0
+headerCover.Parent = header
+label(header, "BREAK IN 2", UDim2.new(1, -70, 1, 0), UDim2.new(0, 15, 0, 0), 15, C.text).Font = Enum.Font.GothamBold
+local close = button(header, "×", UDim2.new(0, 30, 0, 28), UDim2.new(1, -40, 0, 8), C.panel2)
+close.TextSize = 20
+close.MouseButton1Click:Connect(function() gui:Destroy() end)
 
-local search = Instance.new("TextBox")
-search.Size = UDim2.new(1, -20, 0, 30)
-search.Position = UDim2.new(0, 10, 0, 45)
-search.BackgroundColor3 = Color3.fromRGB(48, 48, 60)
-search.PlaceholderText = "Search..."
-search.Text = ""
-search.TextColor3 = Color3.new(1, 1, 1)
-search.Parent = main
-
-local tabFrame = Instance.new("Frame")
-tabFrame.Size = UDim2.new(1, -20, 0, 35)
-tabFrame.Position = UDim2.new(0, 10, 0, 82)
-tabFrame.BackgroundTransparency = 1
-tabFrame.Parent = main
-
-local tabLayout = Instance.new("UIListLayout")
-tabLayout.FillDirection = Enum.FillDirection.Horizontal
-tabLayout.Padding = UDim.new(0, 4)
-tabLayout.Parent = tabFrame
-
-local list = Instance.new("ScrollingFrame")
-list.Size = UDim2.new(1, -20, 1, -130)
-list.Position = UDim2.new(0, 10, 0, 123)
-list.BackgroundColor3 = Color3.fromRGB(37, 37, 47)
-list.BorderSizePixel = 0
-list.ScrollBarThickness = 5
-list.CanvasSize = UDim2.new(0, 0, 0, 0)
-list.Parent = main
-
-local listLayout = Instance.new("UIListLayout")
-listLayout.Padding = UDim.new(0, 5)
-listLayout.Parent = list
-
-listLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-    list.CanvasSize = UDim2.new(
-        0, 0, 0,
-        listLayout.AbsoluteContentSize.Y + 10
-    )
+local dragging, dragStart, startPos
+header.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = main.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then dragging = false end
+        end)
+    end
+end)
+game:GetService("UserInputService").InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - dragStart
+        main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
 end)
 
-local currentTab = "Weapons"
+-- Sidebar and page area
+local sidebar = Instance.new("Frame")
+sidebar.Size = UDim2.new(0, 145, 1, -54)
+sidebar.Position = UDim2.new(0, 0, 0, 54)
+sidebar.BackgroundColor3 = C.panel
+sidebar.BorderSizePixel = 0
+sidebar.Parent = main
+local sideTitle = label(sidebar, "MENU", UDim2.new(1, -20, 0, 22), UDim2.new(0, 13, 0, 13), 10, C.muted)
+sideTitle.Font = Enum.Font.GothamBold
 
-local function clearList()
-    for _, child in ipairs(list:GetChildren()) do
-        if child:IsA("TextButton") then
-            child:Destroy()
-        end
+local pages = Instance.new("Frame")
+pages.Size = UDim2.new(1, -160, 1, -64)
+pages.Position = UDim2.new(0, 153, 0, 54)
+pages.BackgroundTransparency = 1
+pages.Parent = main
+
+local pageMap = {}
+local tabButtons = {}
+local currentPage
+
+local function makePage(name)
+    local p = Instance.new("Frame")
+    p.Name = name
+    p.Size = UDim2.new(1, 0, 1, 0)
+    p.BackgroundTransparency = 1
+    p.Visible = false
+    p.Parent = pages
+    pageMap[name] = p
+    return p
+end
+
+local function showPage(name)
+    currentPage = name
+    for pageName, page in pairs(pageMap) do page.Visible = pageName == name end
+    for tabName, tab in pairs(tabButtons) do
+        tab.BackgroundColor3 = tabName == name and C.accent or C.panel2
     end
 end
 
-local function makeButton(text, callback)
-    local button = Instance.new("TextButton")
-    button.Size = UDim2.new(1, -10, 0, 35)
-    button.BackgroundColor3 = Color3.fromRGB(65, 65, 82)
-    button.TextColor3 = Color3.new(1, 1, 1)
-    button.TextSize = 14
-    button.Font = Enum.Font.Gotham
-    button.Text = text
-    button.Parent = list
-
-    local buttonCorner = Instance.new("UICorner")
-    buttonCorner.CornerRadius = UDim.new(0, 6)
-    buttonCorner.Parent = button
-
-    button.MouseButton1Click:Connect(callback)
-    return button
+local function makeTab(name, order)
+    local b = button(sidebar, name, UDim2.new(1, -18, 0, 38), UDim2.new(0, 9, 0, 45 + (order - 1) * 45))
+    b.TextXAlignment = Enum.TextXAlignment.Left
+    b.Text = "   " .. name
+    tabButtons[name] = b
+    b.MouseButton1Click:Connect(function() showPage(name) end)
 end
 
-local function matchesSearch(name)
-    return search.Text == "" or string.find(
-        string.lower(name),
-        string.lower(search.Text),
-        1,
-        true
-    )
+local mainPage = makePage("Main")
+local visualsPage = makePage("Visuals")
+local itemPage = makePage("Item Spawner")
+makeTab("Main", 1)
+makeTab("Visuals", 2)
+makeTab("Item Spawner", 3)
+
+-- MAIN PAGE
+label(mainPage, "Main", UDim2.new(1, 0, 0, 28), UDim2.new(0, 5, 0, 2), 20, C.text).Font = Enum.Font.GothamBold
+label(mainPage, "Character movement", UDim2.new(1, 0, 0, 20), UDim2.new(0, 5, 0, 35), 12, C.muted)
+
+local speedLabel = label(mainPage, "WalkSpeed", UDim2.new(0, 125, 0, 24), UDim2.new(0, 5, 0, 72), 13, C.text)
+local speedBox = textBox(mainPage, "16", UDim2.new(0, 120, 0, 34), UDim2.new(0, 135, 0, 67), "16")
+local jumpLabel = label(mainPage, "JumpPower", UDim2.new(0, 125, 0, 24), UDim2.new(0, 5, 0, 119), 13, C.text)
+local jumpBox = textBox(mainPage, "50", UDim2.new(0, 120, 0, 34), UDim2.new(0, 135, 0, 114), "50")
+
+local function getHumanoid()
+    local character = player.Character
+    return character and character:FindFirstChildOfClass("Humanoid")
 end
 
-local function renderTab()
-    clearList()
-
-    if currentTab == "Weapons" then
-        for _, name in ipairs(weapons) do
-            if matchesSearch(name) then
-                makeButton("Give " .. name, function()
-                    giveWeapon(name)
-                end)
-            end
-        end
-
-    elseif currentTab == "Armor" then
-        for _, name in ipairs(armor) do
-            if matchesSearch(name) then
-                makeButton("Give " .. name, function()
-                    giveArmor(name)
-                end)
-            end
-        end
-
-    elseif currentTab == "Items" then
-        for _, name in ipairs(items) do
-            if matchesSearch(name) then
-                makeButton("Give " .. name, function()
-                    giveItem(name)
-                end)
-            end
-        end
-
-    elseif currentTab == "Misc" then
-        makeButton("HEAL ALL (FAST GOLDEN APPLE)", healAll)
+local function applyNumber(box, property, defaultValue)
+    local n = tonumber(box.Text)
+    if not n then
+        box.Text = tostring(defaultValue)
+        n = defaultValue
+    end
+    n = math.clamp(n, 0, 500)
+    box.Text = tostring(n)
+    local hum = getHumanoid()
+    if hum then
+        if property == "JumpPower" then hum.UseJumpPower = true end
+        hum[property] = n
     end
 end
 
-local function makeTab(name)
-    local button = Instance.new("TextButton")
-    button.Size = UDim2.new(0, 73, 1, 0)
-    button.BackgroundColor3 = Color3.fromRGB(55, 55, 70)
-    button.TextColor3 = Color3.new(1, 1, 1)
-    button.TextSize = 11
-    button.Font = Enum.Font.GothamBold
-    button.Text = name
-    button.Parent = tabFrame
+speedBox.FocusLost:Connect(function() applyNumber(speedBox, "WalkSpeed", 16) end)
+jumpBox.FocusLost:Connect(function() applyNumber(jumpBox, "JumpPower", 50) end)
 
-    button.MouseButton1Click:Connect(function()
-        currentTab = name
-        renderTab()
+player.CharacterAdded:Connect(function(character)
+    local hum = character:WaitForChild("Humanoid", 10)
+    if hum then
+        task.wait(0.15)
+        local speed = tonumber(speedBox.Text) or 16
+        local jump = tonumber(jumpBox.Text) or 50
+        hum.WalkSpeed = speed
+        hum.UseJumpPower = true
+        hum.JumpPower = jump
+    end
+end)
+
+local healButton = button(mainPage, "HEAL ALL", UDim2.new(0, 150, 0, 36), UDim2.new(0, 5, 0, 177), C.green)
+healButton.MouseButton1Click:Connect(function()
+    local ok, err = pcall(function()
+        giveTool:FireServer("GoldenApple")
+        task.wait(0.25)
+        local backpack = player:FindFirstChildOfClass("Backpack")
+        local apple = backpack and backpack:FindFirstChild("GoldenApple")
+        if not apple and player.Character then apple = player.Character:FindFirstChild("GoldenApple") end
+        if apple then backpackEvent:FireServer("Equip", apple) end
+        healTheNoobs:FireServer()
     end)
+    if not ok then warn("Heal All failed:", err) end
+end)
+
+-- VISUALS PAGE
+label(visualsPage, "Visuals", UDim2.new(1, 0, 0, 28), UDim2.new(0, 5, 0, 2), 20, C.text).Font = Enum.Font.GothamBold
+label(visualsPage, "Toggle outlines for NPCs and nearby items.", UDim2.new(1, -10, 0, 20), UDim2.new(0, 5, 0, 34), 11, C.muted)
+
+local npcToggle = button(visualsPage, "NPC Highlights: OFF", UDim2.new(0, 205, 0, 36), UDim2.new(0, 5, 0, 68))
+local itemToggle = button(visualsPage, "Item Highlights: OFF", UDim2.new(0, 205, 0, 36), UDim2.new(0, 5, 0, 114))
+local npcEnabled, itemEnabled = false, false
+local highlights = {}
+
+local function removeHighlight(obj)
+    local h = highlights[obj]
+    if h then h:Destroy(); highlights[obj] = nil end
 end
 
-makeTab("Weapons")
-makeTab("Armor")
-makeTab("Items")
-makeTab("Misc")
+local function addHighlight(obj, color)
+    if not obj or highlights[obj] or not obj:IsA("Model") then return end
+    local h = Instance.new("Highlight")
+    h.Name = "BreakIn2Visual"
+    h.Adornee = obj
+    h.FillColor = color
+    h.OutlineColor = color
+    h.FillTransparency = 0.78
+    h.OutlineTransparency = 0.08
+    h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    h.Parent = gui
+    highlights[obj] = h
+end
 
-search:GetPropertyChangedSignal("Text"):Connect(renderTab)
+local itemNames = {}
+for _, name in ipairs(ITEMS) do itemNames[name] = true end
+for _, name in ipairs(ARMOR) do itemNames[name] = true end
 
-renderTab()
+local function isPlayerCharacter(model)
+    return Players:GetPlayerFromCharacter(model) ~= nil
+end
+
+local function scanVisuals()
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if obj:IsA("Model") and obj:FindFirstChildOfClass("Humanoid") and not isPlayerCharacter(obj) then
+            if npcEnabled then addHighlight(obj, Color3.fromRGB(255, 86, 86)) else removeHighlight(obj) end
+        elseif itemNames[obj.Name] and obj:IsA("Model") then
+            if itemEnabled then addHighlight(obj, Color3.fromRGB(70, 220, 140)) else removeHighlight(obj) end
+        end
+    end
+    for obj, h in pairs(highlights) do
+        if not obj.Parent then h:Destroy(); highlights[obj] = nil end
+    end
+end
+
+npcToggle.MouseButton1Click:Connect(function()
+    npcEnabled = not npcEnabled
+    npcToggle.Text = "NPC Highlights: " .. (npcEnabled and "ON" or "OFF")
+    npcToggle.BackgroundColor3 = npcEnabled and C.green or C.panel2
+    scanVisuals()
+end)
+itemToggle.MouseButton1Click:Connect(function()
+    itemEnabled = not itemEnabled
+    itemToggle.Text = "Item Highlights: " .. (itemEnabled and "ON" or "OFF")
+    itemToggle.BackgroundColor3 = itemEnabled and C.green or C.panel2
+    scanVisuals()
+end)
+
+task.spawn(function()
+    while gui.Parent do
+        if npcEnabled or itemEnabled then scanVisuals() end
+        task.wait(1.5)
+    end
+end)
+
+-- ITEM SPAWNER PAGE
+label(itemPage, "Item Spawner", UDim2.new(1, 0, 0, 28), UDim2.new(0, 5, 0, 2), 20, C.text).Font = Enum.Font.GothamBold
+label(itemPage, "Choose an item, set a quantity, then spawn.", UDim2.new(1, -10, 0, 20), UDim2.new(0, 5, 0, 32), 11, C.muted)
+
+local searchBox = textBox(itemPage, "Search items...", UDim2.new(1, -10, 0, 32), UDim2.new(0, 5, 0, 58), "")
+local quantityBox = textBox(itemPage, "Quantity", UDim2.new(0, 82, 0, 32), UDim2.new(1, -92, 0, 58), "1")
+quantityBox.TextXAlignment = Enum.TextXAlignment.Center
+
+local gridScroll = Instance.new("ScrollingFrame")
+gridScroll.Size = UDim2.new(1, -10, 1, -145)
+gridScroll.Position = UDim2.new(0, 5, 0, 98)
+gridScroll.BackgroundColor3 = C.panel
+gridScroll.BorderSizePixel = 0
+gridScroll.ScrollBarThickness = 4
+gridScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+gridScroll.Parent = itemPage
+round(gridScroll, 8)
+
+local grid = Instance.new("UIGridLayout")
+grid.CellSize = UDim2.new(1/3, -7, 0, 37)
+grid.CellPadding = UDim2.new(0, 5, 0, 5)
+grid.SortOrder = Enum.SortOrder.LayoutOrder
+grid.Parent = gridScroll
+grid:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+    gridScroll.CanvasSize = UDim2.new(0, 0, 0, grid.AbsoluteContentSize.Y + 8)
+end)
+
+local selectedItem
+local itemButtons = {}
+
+local function setSelected(name)
+    selectedItem = name
+    for itemName, b in pairs(itemButtons) do
+        local selected = itemName == selectedItem
+        b.BackgroundColor3 = selected and C.green or C.panel2
+        b.TextColor3 = C.text
+    end
+end
+
+local function rebuildGrid()
+    for _, child in ipairs(gridScroll:GetChildren()) do
+        if child:IsA("TextButton") then child:Destroy() end
+    end
+    itemButtons = {}
+    local all = {}
+    for _, name in ipairs(ITEMS) do table.insert(all, name) end
+    for _, name in ipairs(ARMOR) do table.insert(all, name) end
+    table.sort(all)
+    local query = string.lower(searchBox.Text)
+    for _, name in ipairs(all) do
+        if query == "" or string.find(string.lower(name), query, 1, true) then
+            local b = button(gridScroll, name, UDim2.new(0, 0, 0, 37), UDim2.new())
+            b.LayoutOrder = #itemButtons + 1
+            b.TextSize = 11
+            itemButtons[name] = b
+            b.MouseButton1Click:Connect(function() setSelected(name) end)
+        end
+    end
+    if selectedItem and itemButtons[selectedItem] then setSelected(selectedItem) end
+end
+
+searchBox:GetPropertyChangedSignal("Text"):Connect(rebuildGrid)
+
+local spawnButton = button(itemPage, "SPAWN SELECTED ITEM", UDim2.new(1, -10, 0, 36), UDim2.new(0, 5, 1, -41), C.accent)
+local status = label(itemPage, "Select an item to begin.", UDim2.new(1, -105, 0, 20), UDim2.new(0, 5, 1, -66), 10, C.muted)
+
+spawnButton.MouseButton1Click:Connect(function()
+    if not selectedItem then
+        status.Text = "Select an item first."
+        return
+    end
+    local amount = tonumber(quantityBox.Text)
+    if not amount then amount = 1 end
+    amount = math.clamp(math.floor(amount), 1, 50)
+    quantityBox.Text = tostring(amount)
+    local name = selectedItem
+    status.Text = "Requesting " .. amount .. " × " .. name .. "..."
+    task.spawn(function()
+        for i = 1, amount do
+            local ok, err = pcall(function()
+                if name == "Armor2" then
+                    -- Armor is listed from the original script; keep its existing vending request.
+                    events:WaitForChild("Vending"):FireServer(3, name, "Armor", player.Name, nil, 3)
+                else
+                    giveTool:FireServer(name)
+                end
+            end)
+            if not ok then
+                status.Text = "Spawn request failed."
+                warn("Item request failed:", err)
+                return
+            end
+            task.wait(0.12)
+        end
+        status.Text = "Sent " .. amount .. " request(s) for " .. name .. "."
+    end)
+end)
+
+rebuildGrid()
+showPage("Main")
