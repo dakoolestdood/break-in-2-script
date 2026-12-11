@@ -1,0 +1,311 @@
+-- BREAK IN 2 ITEM GUI
+-- Auto Heal removed.
+-- Faster Heal All.
+
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
+local CoreGui = game:GetService("CoreGui")
+
+local player = Players.LocalPlayer
+local events = RS:WaitForChild("Events")
+
+local vending = events:WaitForChild("Vending")
+local giveTool = events:WaitForChild("GiveTool")
+local backpackEvent = events:WaitForChild("BackpackEvent")
+local healTheNoobs = events:WaitForChild("HealTheNoobs")
+
+-- REMOVE OLD GUI
+local oldGui = CoreGui:FindFirstChild("BreakIn2ItemGiver")
+if oldGui then
+    oldGui:Destroy()
+end
+
+pcall(function()
+    StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+end)
+
+local isHealAllRunning = false
+
+-- ITEM LISTS
+local weapons = {
+    "Wrench",
+    "Broom",
+    "Hammer",
+    "Bat",
+    "Pitchfork",
+    "LinkedSword"
+}
+
+local armor = {
+    "Armor2"
+}
+
+local items = {
+    "MedKit",
+    "Cookie",
+    "Pizza",
+    "RainbowPizzaBox",
+    "GoldPizza",
+    "RainbowPizza",
+    "GoldenApple",
+    "Apple",
+    "BloxyCola",
+    "ExpiredBloxyCola",
+    "Chips"
+}
+
+-- INVENTORY
+local function findTool(name)
+    local backpack = player:FindFirstChild("Backpack")
+    local character = player.Character
+
+    if backpack and backpack:FindFirstChild(name) then
+        return backpack:FindFirstChild(name)
+    end
+
+    if character and character:FindFirstChild(name) then
+        return character:FindFirstChild(name)
+    end
+
+    return nil
+end
+
+local function countTools(name)
+    local count = 0
+    local backpack = player:FindFirstChild("Backpack")
+    local character = player.Character
+
+    if backpack then
+        for _, tool in ipairs(backpack:GetChildren()) do
+            if tool:IsA("Tool") and tool.Name == name then
+                count += 1
+            end
+        end
+    end
+
+    if character then
+        for _, tool in ipairs(character:GetChildren()) do
+            if tool:IsA("Tool") and tool.Name == name then
+                count += 1
+            end
+        end
+    end
+
+    return count
+end
+
+-- GIVE FUNCTIONS
+local function giveWeapon(name)
+    vending:FireServer(3, name, "Weapons", player.Name, nil, 10)
+end
+
+local function giveArmor(name)
+    vending:FireServer(3, name, "Armor", player.Name, nil, 3)
+end
+
+local function giveItem(name)
+    giveTool:FireServer(name)
+end
+
+-- FAST HEAL ALL
+local function healAll()
+    if isHealAllRunning then return end
+    isHealAllRunning = true
+
+    task.spawn(function()
+        local success, err = pcall(function()
+            local before = countTools("GoldenApple")
+
+            giveTool:FireServer("GoldenApple")
+
+            -- Wait only until the apple appears.
+            local start = os.clock()
+            repeat
+                task.wait(0.05)
+            until countTools("GoldenApple") > before
+                or os.clock() - start >= 6
+
+            local apple = findTool("GoldenApple")
+
+            if apple then
+                -- Equip and immediately request healing.
+                backpackEvent:FireServer("Equip", apple)
+                healTheNoobs:FireServer()
+            else
+                warn("GoldenApple was not received.")
+            end
+        end)
+
+        if not success then
+            warn("Heal All error:", err)
+        end
+
+        isHealAllRunning = false
+    end)
+end
+
+-- GUI
+local gui = Instance.new("ScreenGui")
+gui.Name = "BreakIn2ItemGiver"
+gui.ResetOnSpawn = false
+gui.Parent = CoreGui
+
+local main = Instance.new("Frame")
+main.Size = UDim2.new(0, 330, 0, 430)
+main.Position = UDim2.new(0.5, -165, 0.5, -215)
+main.BackgroundColor3 = Color3.fromRGB(28, 28, 35)
+main.BorderSizePixel = 0
+main.Active = true
+main.Draggable = true
+main.Parent = gui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 10)
+corner.Parent = main
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 38)
+title.BackgroundColor3 = Color3.fromRGB(45, 45, 58)
+title.Text = "BREAK IN 2 ITEM GUI"
+title.TextColor3 = Color3.new(1, 1, 1)
+title.TextSize = 17
+title.Font = Enum.Font.GothamBold
+title.Parent = main
+
+local search = Instance.new("TextBox")
+search.Size = UDim2.new(1, -20, 0, 30)
+search.Position = UDim2.new(0, 10, 0, 45)
+search.BackgroundColor3 = Color3.fromRGB(48, 48, 60)
+search.PlaceholderText = "Search..."
+search.Text = ""
+search.TextColor3 = Color3.new(1, 1, 1)
+search.Parent = main
+
+local tabFrame = Instance.new("Frame")
+tabFrame.Size = UDim2.new(1, -20, 0, 35)
+tabFrame.Position = UDim2.new(0, 10, 0, 82)
+tabFrame.BackgroundTransparency = 1
+tabFrame.Parent = main
+
+local tabLayout = Instance.new("UIListLayout")
+tabLayout.FillDirection = Enum.FillDirection.Horizontal
+tabLayout.Padding = UDim.new(0, 4)
+tabLayout.Parent = tabFrame
+
+local list = Instance.new("ScrollingFrame")
+list.Size = UDim2.new(1, -20, 1, -130)
+list.Position = UDim2.new(0, 10, 0, 123)
+list.BackgroundColor3 = Color3.fromRGB(37, 37, 47)
+list.BorderSizePixel = 0
+list.ScrollBarThickness = 5
+list.CanvasSize = UDim2.new(0, 0, 0, 0)
+list.Parent = main
+
+local listLayout = Instance.new("UIListLayout")
+listLayout.Padding = UDim.new(0, 5)
+listLayout.Parent = list
+
+listLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+    list.CanvasSize = UDim2.new(
+        0, 0, 0,
+        listLayout.AbsoluteContentSize.Y + 10
+    )
+end)
+
+local currentTab = "Weapons"
+
+local function clearList()
+    for _, child in ipairs(list:GetChildren()) do
+        if child:IsA("TextButton") then
+            child:Destroy()
+        end
+    end
+end
+
+local function makeButton(text, callback)
+    local button = Instance.new("TextButton")
+    button.Size = UDim2.new(1, -10, 0, 35)
+    button.BackgroundColor3 = Color3.fromRGB(65, 65, 82)
+    button.TextColor3 = Color3.new(1, 1, 1)
+    button.TextSize = 14
+    button.Font = Enum.Font.Gotham
+    button.Text = text
+    button.Parent = list
+
+    local buttonCorner = Instance.new("UICorner")
+    buttonCorner.CornerRadius = UDim.new(0, 6)
+    buttonCorner.Parent = button
+
+    button.MouseButton1Click:Connect(callback)
+    return button
+end
+
+local function matchesSearch(name)
+    return search.Text == "" or string.find(
+        string.lower(name),
+        string.lower(search.Text),
+        1,
+        true
+    )
+end
+
+local function renderTab()
+    clearList()
+
+    if currentTab == "Weapons" then
+        for _, name in ipairs(weapons) do
+            if matchesSearch(name) then
+                makeButton("Give " .. name, function()
+                    giveWeapon(name)
+                end)
+            end
+        end
+
+    elseif currentTab == "Armor" then
+        for _, name in ipairs(armor) do
+            if matchesSearch(name) then
+                makeButton("Give " .. name, function()
+                    giveArmor(name)
+                end)
+            end
+        end
+
+    elseif currentTab == "Items" then
+        for _, name in ipairs(items) do
+            if matchesSearch(name) then
+                makeButton("Give " .. name, function()
+                    giveItem(name)
+                end)
+            end
+        end
+
+    elseif currentTab == "Misc" then
+        makeButton("HEAL ALL (FAST GOLDEN APPLE)", healAll)
+    end
+end
+
+local function makeTab(name)
+    local button = Instance.new("TextButton")
+    button.Size = UDim2.new(0, 73, 1, 0)
+    button.BackgroundColor3 = Color3.fromRGB(55, 55, 70)
+    button.TextColor3 = Color3.new(1, 1, 1)
+    button.TextSize = 11
+    button.Font = Enum.Font.GothamBold
+    button.Text = name
+    button.Parent = tabFrame
+
+    button.MouseButton1Click:Connect(function()
+        currentTab = name
+        renderTab()
+    end)
+end
+
+makeTab("Weapons")
+makeTab("Armor")
+makeTab("Items")
+makeTab("Misc")
+
+search:GetPropertyChangedSignal("Text"):Connect(renderTab)
+
+renderTab()
