@@ -1,7 +1,7 @@
 -- BREAK IN 2 | MOBILE CONTROL GUI
 -- Main: local movement controls
 -- Visuals: NPC and world-item highlights
--- Item Spawner: non-weapon items from the original script
+-- Item Spawner: regular items and a separate in-game weapons picker
 
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
@@ -21,9 +21,16 @@ local ITEMS = {
     "RainbowPizzaBox"
 }
 local ARMOR = { "Armor2" }
+local WEAPONS = {
+    "Bat", "Broom", "Crowbar", "DiamondCrowbar",
+    "Hammer", "LinkedSword", "Pitchfork", "Wrench"
+}
 
 table.sort(ITEMS)
 table.sort(ARMOR)
+table.sort(WEAPONS)
+
+local vending = events:WaitForChild("Vending")
 
 local oldGui = CoreGui:FindFirstChild("BreakIn2ItemGiver")
 if oldGui then oldGui:Destroy() end
@@ -116,8 +123,8 @@ end
 -- Main window
 local main = Instance.new("Frame")
 main.Name = "Window"
-main.Size = UDim2.new(0, 590, 0, 390)
-main.Position = UDim2.new(0.5, -295, 0.5, -195)
+main.Size = UDim2.new(0, 590, 0, 560)
+main.Position = UDim2.new(0.5, -295, 0.5, -280)
 main.BackgroundColor3 = C.bg
 main.BorderSizePixel = 0
 main.Active = true
@@ -132,7 +139,7 @@ local function updateScale()
     local camera = Workspace.CurrentCamera
     if not camera then return end
     local viewport = camera.ViewportSize
-    scale.Scale = math.min(1, (viewport.X - 24) / 590, (viewport.Y - 80) / 390)
+    scale.Scale = math.min(1, (viewport.X - 24) / 590, (viewport.Y - 80) / 560)
 end
 updateScale()
 if Workspace.CurrentCamera then
@@ -318,6 +325,7 @@ end
 local itemNames = {}
 for _, name in ipairs(ITEMS) do itemNames[name] = true end
 for _, name in ipairs(ARMOR) do itemNames[name] = true end
+for _, name in ipairs(WEAPONS) do itemNames[name] = true end
 
 local function isPlayerCharacter(model)
     return Players:GetPlayerFromCharacter(model) ~= nil
@@ -358,14 +366,14 @@ end)
 
 -- ITEM SPAWNER PAGE
 label(itemPage, "Item Spawner", UDim2.new(1, 0, 0, 28), UDim2.new(0, 5, 0, 2), 20, C.text).Font = Enum.Font.GothamBold
-label(itemPage, "Choose an item, set a quantity, then spawn.", UDim2.new(1, -10, 0, 20), UDim2.new(0, 5, 0, 32), 11, C.muted)
+label(itemPage, "Select regular items below, or use the separate weapons picker.", UDim2.new(1, -10, 0, 20), UDim2.new(0, 5, 0, 32), 10, C.muted)
 
-local searchBox = textBox(itemPage, "Search items...", UDim2.new(1, -10, 0, 32), UDim2.new(0, 5, 0, 58), "")
-local quantityBox = textBox(itemPage, "Quantity", UDim2.new(0, 82, 0, 32), UDim2.new(1, -92, 0, 58), "1")
+local searchBox = textBox(itemPage, "Search regular items...", UDim2.new(1, -10, 0, 32), UDim2.new(0, 5, 0, 58), "")
+local quantityBox = textBox(itemPage, "Qty", UDim2.new(0, 82, 0, 32), UDim2.new(1, -92, 0, 58), "1")
 quantityBox.TextXAlignment = Enum.TextXAlignment.Center
 
 local gridScroll = Instance.new("ScrollingFrame")
-gridScroll.Size = UDim2.new(1, -10, 1, -145)
+gridScroll.Size = UDim2.new(1, -10, 0, 160)
 gridScroll.Position = UDim2.new(0, 5, 0, 98)
 gridScroll.BackgroundColor3 = C.panel
 gridScroll.BorderSizePixel = 0
@@ -419,8 +427,8 @@ end
 
 searchBox:GetPropertyChangedSignal("Text"):Connect(rebuildGrid)
 
-local spawnButton = button(itemPage, "SPAWN SELECTED ITEM", UDim2.new(1, -10, 0, 36), UDim2.new(0, 5, 1, -41), C.accent)
-local status = label(itemPage, "Select an item to begin.", UDim2.new(1, -105, 0, 20), UDim2.new(0, 5, 1, -66), 10, C.muted)
+local spawnButton = button(itemPage, "SPAWN SELECTED ITEM", UDim2.new(1, -10, 0, 36), UDim2.new(0, 5, 0, 294), C.accent)
+local status = label(itemPage, "Select an item to begin.", UDim2.new(1, -10, 0, 18), UDim2.new(0, 5, 0, 270), 10, C.muted)
 
 spawnButton.MouseButton1Click:Connect(function()
     if not selectedItem then
@@ -432,13 +440,12 @@ spawnButton.MouseButton1Click:Connect(function()
     amount = math.clamp(math.floor(amount), 1, 50)
     quantityBox.Text = tostring(amount)
     local name = selectedItem
-    status.Text = "Requesting " .. amount .. " × " .. name .. "..."
+    status.Text = "Requesting " .. amount .. " x " .. name .. "..."
     task.spawn(function()
         for i = 1, amount do
             local ok, err = pcall(function()
                 if name == "Armor2" then
-                    -- Armor is listed from the original script; keep its existing vending request.
-                    events:WaitForChild("Vending"):FireServer(3, name, "Armor", player.Name, nil, 3)
+                    vending:FireServer(3, name, "Armor", player.Name, nil, 3)
                 else
                     giveTool:FireServer(name)
                 end
@@ -453,6 +460,54 @@ spawnButton.MouseButton1Click:Connect(function()
         status.Text = "Sent " .. amount .. " request(s) for " .. name .. "."
     end)
 end)
+
+-- Separate weapons section, below the regular item spawner
+local separator = Instance.new("Frame")
+separator.Size = UDim2.new(1, -10, 0, 1)
+separator.Position = UDim2.new(0, 5, 0, 340)
+separator.BackgroundColor3 = C.line
+separator.BorderSizePixel = 0
+separator.Parent = itemPage
+
+label(itemPage, "WEAPONS", UDim2.new(1, -10, 0, 22), UDim2.new(0, 5, 0, 347), 12, C.text).Font = Enum.Font.GothamBold
+label(itemPage, "Tap a weapon to request it directly.", UDim2.new(1, -10, 0, 17), UDim2.new(0, 5, 0, 367), 9, C.muted)
+
+local weaponScroll = Instance.new("ScrollingFrame")
+weaponScroll.Size = UDim2.new(1, -10, 0, 105)
+weaponScroll.Position = UDim2.new(0, 5, 0, 388)
+weaponScroll.BackgroundColor3 = C.panel
+weaponScroll.BorderSizePixel = 0
+weaponScroll.ScrollBarThickness = 4
+weaponScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+weaponScroll.Parent = itemPage
+round(weaponScroll, 8)
+
+local weaponGrid = Instance.new("UIGridLayout")
+weaponGrid.CellSize = UDim2.new(1/3, -7, 0, 37)
+weaponGrid.CellPadding = UDim2.new(0, 5, 0, 5)
+weaponGrid.SortOrder = Enum.SortOrder.LayoutOrder
+weaponGrid.Parent = weaponScroll
+weaponGrid:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+    weaponScroll.CanvasSize = UDim2.new(0, 0, 0, weaponGrid.AbsoluteContentSize.Y + 8)
+end)
+
+for i, weaponName in ipairs(WEAPONS) do
+    local weaponButton = button(weaponScroll, weaponName, UDim2.new(0, 0, 0, 37), UDim2.new())
+    weaponButton.LayoutOrder = i
+    weaponButton.TextSize = 11
+    weaponButton.MouseButton1Click:Connect(function()
+        status.Text = "Requesting " .. weaponName .. "..."
+        local ok, err = pcall(function()
+            vending:FireServer(3, weaponName, "Weapons", player.Name, nil, 10)
+        end)
+        if ok then
+            status.Text = "Sent weapon request: " .. weaponName .. "."
+        else
+            status.Text = "Weapon request failed."
+            warn("Weapon request failed:", err)
+        end
+    end)
+end
 
 rebuildGrid()
 showPage("Main")
